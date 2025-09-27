@@ -1,0 +1,51 @@
+.idea/
+*.iml
+
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.egg
+*.egg-info/
+.eggs/
+*.pyo
+*.pyd
+*.swp
+*.bak
+*.log
+
+# Virtual environments
+.venv/
+env/
+venv/
+
+# Test / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# Environment files
+.env
+.env.*
+!.env.example
+!.env.docker.example
+
+# Database / local data
+*.db
+*.sqlite3
+*.sqlite
+db_data/
+migrations/
+
+# Docker
+*.pid
+*.seed
+*.lock
+docker-compose.override.yml
+
+# OS
+.DS_Store
+Thumbs.db
+
+.vscode/
