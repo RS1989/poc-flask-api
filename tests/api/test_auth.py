@@ -30,5 +30,5 @@ def test_users_with_auth(client):
     assert resp.status_code == 200
     assert isinstance(resp.json, list)
     assert len(resp.json) >= 1
-    usernames = [u["username"] for u in resp.json]
+    usernames = [u["user_name"] for u in resp.json]
     assert "admin" in usernames

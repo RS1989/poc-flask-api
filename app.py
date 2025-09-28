@@ -2,17 +2,19 @@ from datetime import timedelta
 import os
 from flask import Flask, jsonify, request
 from flask_jwt_extended import (
-    JWTManager, create_access_token, jwt_required, get_jwt_identity
+    JWTManager, jwt_required, get_jwt_identity
 )
 from flasgger import Swagger
 from dotenv import load_dotenv
+from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import select
 
 from db import get_session
 from repository import UserRepository
-from logic.auth import AuthLogic
+from logic.auth import AuthLogic,InvalidCredentialsError
+from infra.flask_jwt_tokens import FlaskJWTTokenProvider
 from logic.user import UserLogic
+from schema import UserCreate, LoginRequest
 
 load_dotenv()
 
@@ -64,8 +66,8 @@ def users():
     s = next(get_session())
     repo = UserRepository(s)
     user_logic = UserLogic(repo)
-    users = user_logic.get_all()
-    return jsonify([u.to_dict() for u in users])
+    results = user_logic.get_all()
+    return jsonify([u.model_dump() for u in results])
 
 @app.post("/users")
 @jwt_required()
@@ -97,24 +99,21 @@ def create_user():
       401: { description: Missing or invalid token }
       409: { description: Username already exists }
     """
+    try:
+        payload = UserCreate.model_validate(request.get_json(silent=True) or {})
+    except ValidationError as e:
+        return { "error": "invalid request", "detail": e.errors() }, 400
+
     s = next(get_session())
     repo = UserRepository(s)
     user_logic = UserLogic(repo)
 
-    data = request.get_json(silent=True) or {}
-    username = data.get("username")
-    password = data.get("password")
-    if not username or not password:
-        return {"error": "username and password are required"}, 400
-
     try:
-        user_logic.create_user(username, password)
-        s.commit()
+        user = user_logic.create_user(payload)
+        return user.model_dump(), 201
     except IntegrityError:
         s.rollback()
         return {"error": "username already exists"}, 409
-
-    return {"ok": True}, 201
 
 @app.post("/auth/login")
 def login():
@@ -142,23 +141,19 @@ def login():
       401:
         description: invalid credentials
     """
+    try:
+        payload = LoginRequest.model_validate(request.get_json(silent=True) or {})
+    except ValidationError as e:
+        return { "error": "invalid request", "detail": e.errors() }, 400
+
     s = next(get_session())
-    repo = UserRepository(s)
-    auth_logic = AuthLogic(repo)
+    auth_logic = AuthLogic(UserRepository(s), FlaskJWTTokenProvider())
 
-    data = request.get_json(silent=True) or {}
-    username = data.get("username")
-    password = data.get("password")
-
-    user = auth_logic.authenticate(username, password)
-    if not user:
+    try:
+        token_response = auth_logic.authenticate(payload)
+        return token_response.model_dump()
+    except InvalidCredentialsError:
         return {"error": "invalid credentials"}, 401
-
-    token = create_access_token(
-        identity=user.username,
-        additional_claims={"username": user.username}
-    )
-    return {"access_token": token}
 
 @app.get("/auth/verify")
 @jwt_required()
@@ -180,7 +175,10 @@ def verify():
       401:
         description: Missing or invalid token
     """
-    return {"authenticated": True, "user": get_jwt_identity()}
+    s = next(get_session())
+    logic = AuthLogic(UserRepository(s), FlaskJWTTokenProvider())
+    identity = get_jwt_identity()
+    return logic.verify_identity(identity).model_dump()
 
 @jwt.unauthorized_loader
 def _missing_token(err_msg):

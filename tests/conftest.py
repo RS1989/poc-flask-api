@@ -11,17 +11,15 @@ os.environ.setdefault("JWT_SECRET_KEY", "test-secret")
 
 from app import app
 from db import engine, Base, SessionLocal
-from models import User, Item
+from models import UserEntity
 
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_db():
     Base.metadata.create_all(bind=engine)
     with SessionLocal() as s:
-        s.query(User).delete()
-        s.query(Item).delete()
-        s.add(User(username="admin", password_plain="admin123"))
-        s.add_all([Item(name="First item"), Item(name="Second item")])
+        s.query(UserEntity).delete()
+        s.add(UserEntity(username="admin", password_plain="admin123"))
         s.commit()
     yield
     Base.metadata.drop_all(bind=engine)

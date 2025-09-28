@@ -1,1 +1,1 @@
-from .models import User, Item
+from .models import UserEntity

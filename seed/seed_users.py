@@ -1,12 +1,12 @@
 from sqlalchemy import select
 from db import SessionLocal
-from models import User
+from models import UserEntity
 
 def seed_users():
     with SessionLocal() as s:
-        exists = s.scalar(select(User).where(User.username == "admin"))
+        exists = s.scalar(select(UserEntity).where(UserEntity.username == "admin"))
         if not exists:
-            s.add(User(username="admin", password_plain="admin123"))
+            s.add(UserEntity(username="admin", password_plain="admin123"))
             s.commit()
             print("admin seeded")
         else:
